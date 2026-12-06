@@ -30,6 +30,17 @@ PIE = f'<p><a href="{BASE}">← Todas las ediciones</a></p>'
 TIEMPO_RELATIVO = re.compile(r'\b(hoy|ayer|anoche|anteayer|pasado mañana|este (lunes|martes|miércoles|jueves|viernes|sábado|domingo))\b', re.I)
 VACIOS = [(r'\(\s*\)', 'paréntesis vacíos'), (r'href=""', 'href vacío'), (r'href="#', 'href con #'),
           (r'<a [^>]*>\s*</a>', 'link sin texto')]
+# avisos de redacción (publica igual, pero el agente los corrige)
+REDACCION = [
+    (re.compile(r'\ben el material\b|\bmaterial (consultado|revisado|relevado|disponible|analizado)\b|\b(notas|fuentes) consultadas\b|\bel digest\b', re.I),
+     'menciona el proceso; si algo no se sabe, decí "no se informó"'),
+    (re.compile(r'\b(por separado|en otro orden)\b', re.I),
+     'posible segunda noticia en el mismo párrafo (una noticia = un hecho): separala o quedate con la más relevante'),
+    (re.compile(r'\bsin datos?\b', re.I),
+     'si es un indicador "sin dato", omitilo de la línea y reportalo en el mensaje final'),
+]
+MARCADOR = re.compile(r'href="[^"]*(placeholder|example\.(com|org)|\{\{|\}\})', re.I)
+LINKS = '/tmp/links.txt'  # lo escribe scripts/fuentes.py; si existe, se controla que cada link venga de ahí
 ETIQUETAS = ('a', 'p', 'h1', 'h2', 'h3', 'strong', 'em', 'ul', 'ol', 'li')
 
 
@@ -82,6 +93,9 @@ def revisar(cuerpo):
         for m in re.finditer(patron, cuerpo):
             linea = cuerpo.count('\n', 0, m.start()) + 1
             errores.append(f'{nombre} en la línea {linea}: {cuerpo[max(0, m.start() - 40):m.end() + 40]!r}')
+    for m in MARCADOR.finditer(cuerpo):
+        linea = cuerpo.count('\n', 0, m.start()) + 1
+        errores.append(f'link con un marcador provisorio en la línea {linea}: {m.group(0)!r}; poné la URL real (grep en {LINKS}) o nombrá el medio sin link')
     for e in ETIQUETAS:
         abre, cierra = len(re.findall(rf'<{e}[\s>]', cuerpo)), len(re.findall(rf'</{e}>', cuerpo))
         if abre != cierra:
@@ -89,6 +103,16 @@ def revisar(cuerpo):
     t = texto(cuerpo)
     for m in TIEMPO_RELATIVO.finditer(t):
         avisos.append(f'tiempo relativo "{m.group(0)}": …{t[max(0, m.start() - 50):m.end() + 30]}…')
+    for patron, motivo in REDACCION:
+        for m in patron.finditer(t):
+            avisos.append(f'{motivo}: …{t[max(0, m.start() - 50):m.end() + 30]}…')
+    if os.path.exists(LINKS):
+        with open(LINKS, encoding='utf-8') as fh:
+            conocidos = {l.split(' ', 1)[1].strip() for l in fh if ' ' in l}
+        for u in re.findall(r'href="([^"]*)"', cuerpo):
+            u = html.unescape(u).strip()
+            if u and u not in conocidos:
+                avisos.append(f'link que no está en {LINKS}: si no salió de WebSearch o WebFetch, copialo de ahí (puede estar mal escrito o inventado): {u[:120]}')
     # palabras por sección (<h2>)
     partes = re.split(r'(<h2[^>]*>.*?</h2>)', cuerpo, flags=re.S)
     secciones = [('(antes del primer h2)', partes[0])]

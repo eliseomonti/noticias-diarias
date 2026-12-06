@@ -1,9 +1,9 @@
 # Fuentes del resumen diario. Formato: SECCION | nombre | url | nota
-# Secciones: AR, MDP, MUNDO, TECH, DEP, VOCES (opinión: periodistas y creadores), DATOS (APIs JSON)
+# Secciones: AR, MDP, MUNDO, TECH, DEP, VOCES (opinión; desactivada, ver más abajo), DATOS (APIs JSON)
 # Para sumar o sacar una fuente, editá este archivo (las líneas con # se ignoran). Es lo único que hay que tocar.
 # La nota es opcional: le dice al agente cómo usar esa fuente (por ejemplo "agencia de noticias" o "no usar WebFetch").
 # Para quedarte solo con las notas de un feed cuyo título contenga una palabra, agregá #solo=palabra al final de la URL.
-# Los datos de DATOS se procesan según la URL (dolarapi, open-meteo, Yahoo Finance, api.bcra.gob.ar); otra API se muestra cruda.
+# Los datos de DATOS se procesan según la URL (dolarapi, open-meteo, api.bcra.gob.ar); otra API se muestra cruda.
 # Preferí feeds de sección (Política, Economía): los generales de los medios grandes cubren pocas horas
 # porque mezclan todas sus ediciones. Los generales que quedan sirven para detectar temas transversales.
 # Las búsquedas de Google News (GN) detectan noticias; las agencias y fuentes primarias confirman hechos.
@@ -29,7 +29,7 @@ AR | Provincia de Buenos Aires (GN) | https://news.google.com/rss/search?q=(Kici
 AR | Chequeado (verificación de datos) | https://chequeado.com/feed/?post_type=nota | verificador de datos: si chequeó una afirmación que incluís, sumá su conclusión, atribuida
 AR | Noticias Argentinas (agencia, GN) | https://news.google.com/rss/search?q=site:noticiasargentinas.com+when:1d&hl=es-419&gl=AR&ceid=AR:es-419 | agencia de noticias: base para los hechos duros
 AR | Google News Argentina | https://news.google.com/rss?hl=es-419&gl=AR&ceid=AR:es-419 | portada de Google News ordenada por importancia: cubren(N) = medios distintos que publicaron la misma noticia, la mejor señal de amplitud
-AR | Google News Merval | https://news.google.com/rss/search?q=Merval+when:1d&hl=es-419&gl=AR&ceid=AR:es-419 | para el Merval si el dato de DATOS falla: último cierre, fecha y variación, atribuido al medio (el índice se llama S&P Merval)
+AR | Google News Merval | https://news.google.com/rss/search?q=Merval+when:1d&hl=es-419&gl=AR&ceid=AR:es-419 | única fuente del S&P Merval (no hay API que funcione desde la nube): último cierre en puntos o su variación, con fecha y atribuido al medio; si no aparece, omitilo de los indicadores
 
 MDP | 0223 | https://www.0223.com.ar/rss
 MDP | Qué Digital | https://quedigital.com.ar/feed/
@@ -85,16 +85,16 @@ DEP | Tenis (GN) | https://news.google.com/rss/search?q=tenis+(ATP+OR+WTA)+when:
 DEP | Fabrizio Romano (GN) | https://news.google.com/rss/search?q=%22Fabrizio+Romano%22+when:2d&hl=es-419&gl=AR&ceid=AR:es-419 | periodista de primicias: sus datos son reportes atribuidos, no hechos confirmados
 DEP | Shams Charania (GN) | https://news.google.com/rss/search?q=%22Shams+Charania%22+when:2d&hl=en-US&gl=US&ceid=US:en | periodista de primicias: sus datos son reportes atribuidos, no hechos confirmados
 
-VOCES | Carlos Pagni (GN) | https://news.google.com/rss/search?q=%22Carlos+Pagni%22+when:3d&hl=es-419&gl=AR&ceid=AR:es-419 | búsqueda en Google News: usá solo las notas sobre lo que dijo o analizó; ignorá las de su vida personal, de rating o las que apenas lo mencionan
-VOCES | Marcelo Longobardi (YouTube) | https://www.youtube.com/feeds/videos.xml?channel_id=UCi0YGKwQGE-r1GtEAgX1vwQ
-VOCES | Solo Fonseca (YouTube) | https://www.youtube.com/feeds/videos.xml?channel_id=UCTqb7oZzCYpzOhPenq6AOyQ
-VOCES | Pedro Rosemblat (Gelatina, YouTube) | https://www.youtube.com/feeds/videos.xml?channel_id=UCWSfXECGo1qK_H7SXRaUSMg#solo=rosemblat
-VOCES | Pedro Rosemblat (GN) | https://news.google.com/rss/search?q=%22Pedro+Rosemblat%22+-Lali+-boda+-casamiento+when:3d&hl=es-419&gl=AR&ceid=AR:es-419 | búsqueda en Google News: usá solo las notas sobre lo que dijo o analizó; ignorá las de su vida personal, de rating o las que apenas lo mencionan
-VOCES | Tomás Rebord (YouTube) | https://www.youtube.com/feeds/videos.xml?channel_id=UCEKbBDfanOeB3LqZio_nLdQ
-VOCES | Tomás Rebord (GN) | https://news.google.com/rss/search?q=%22Tom%C3%A1s+Rebord%22+-rating+-Lali+when:3d&hl=es-419&gl=AR&ceid=AR:es-419 | búsqueda en Google News: usá solo las notas sobre lo que dijo o analizó; ignorá las de su vida personal, de rating o las que apenas lo mencionan
+# VOCES desactivada el 06/12/2026 (casi siempre traía una sola voz). Para reactivarla: descomentar estas líneas y volver a agregar "Voces (opinión)" en instrucciones/estructura.md y la regla de VOCES en editorial.md (ver historial de git).
+# VOCES | Carlos Pagni (GN) | https://news.google.com/rss/search?q=%22Carlos+Pagni%22+when:3d&hl=es-419&gl=AR&ceid=AR:es-419 | búsqueda en Google News: usá solo las notas sobre lo que dijo o analizó; ignorá las de su vida personal, de rating o las que apenas lo mencionan
+# VOCES | Marcelo Longobardi (YouTube) | https://www.youtube.com/feeds/videos.xml?channel_id=UCi0YGKwQGE-r1GtEAgX1vwQ
+# VOCES | Solo Fonseca (YouTube) | https://www.youtube.com/feeds/videos.xml?channel_id=UCTqb7oZzCYpzOhPenq6AOyQ
+# VOCES | Pedro Rosemblat (Gelatina, YouTube) | https://www.youtube.com/feeds/videos.xml?channel_id=UCWSfXECGo1qK_H7SXRaUSMg#solo=rosemblat
+# VOCES | Pedro Rosemblat (GN) | https://news.google.com/rss/search?q=%22Pedro+Rosemblat%22+-Lali+-boda+-casamiento+when:3d&hl=es-419&gl=AR&ceid=AR:es-419 | búsqueda en Google News: usá solo las notas sobre lo que dijo o analizó; ignorá las de su vida personal, de rating o las que apenas lo mencionan
+# VOCES | Tomás Rebord (YouTube) | https://www.youtube.com/feeds/videos.xml?channel_id=UCEKbBDfanOeB3LqZio_nLdQ
+# VOCES | Tomás Rebord (GN) | https://news.google.com/rss/search?q=%22Tom%C3%A1s+Rebord%22+-rating+-Lali+when:3d&hl=es-419&gl=AR&ceid=AR:es-419 | búsqueda en Google News: usá solo las notas sobre lo que dijo o analizó; ignorá las de su vida personal, de rating o las que apenas lo mencionan
 
 DATOS | Dólar | https://dolarapi.com/v1/dolares | informá el precio de VENTA de Oficial, Blue, MEP (= Bolsa) y CCL (= Contado con liquidación), con la hora del dato
 DATOS | Riesgo país | https://api.argentinadatos.com/v1/finanzas/indices/riesgo-pais/ultimo | valor y fecha
 DATOS | BCRA (oficial) | https://api.bcra.gob.ar/estadisticas/v4.0/monetarias | datos oficiales: reservas internacionales, inflación mensual e interanual del INDEC con su mes e inflación esperada (REM); el dólar mayorista y la BADLAR, solo como contexto
 DATOS | Clima Mar del Plata | https://api.open-meteo.com/v1/forecast?latitude=-38.0&longitude=-57.55&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max,wind_speed_10m_max,wind_gusts_10m_max,weather_code&timezone=America/Argentina/Buenos_Aires&forecast_days=1 | pronóstico de hoy con el estado del cielo; si hay una alerta, atribuila al SMN o al medio que la informe
-DATOS | Merval | https://query1.finance.yahoo.com/v8/finance/chart/%5EMERV?range=5d&interval=1d | el índice se llama S&P Merval: último cierre, su fecha y variación; si falla, buscalo en Google News Merval y atribuilo; si no aparece, "sin dato"

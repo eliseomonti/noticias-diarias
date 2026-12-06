@@ -49,15 +49,16 @@ Cada pieza conoce de las otras solo lo que dice esta sección. Si cambiás un co
 ```
 SECCION | nombre | url | nota
 ```
-- Secciones: `AR`, `MDP`, `MUNDO`, `TECH`, `DEP`, `VOCES` (opinión), `DATOS` (APIs JSON). Las líneas que empiezan con `#` se ignoran.
+- Secciones: `AR`, `MDP`, `MUNDO`, `TECH`, `DEP`, `VOCES` (opinión; desactivada desde el 06/12/2026, sus líneas están comentadas), `DATOS` (APIs JSON). Las líneas que empiezan con `#` se ignoran.
 - `nombre` tiene que ser único (las notas se asocian por nombre).
 - `nota` es opcional y no puede tener `|`. El digest la muestra como `NOTA:` en el encabezado `## ` de la fuente; el agente la trata como instrucción del lector. También vale la nota que acompaña a una fuente en la lista "Con error" del estado de fuentes. Un "NOTA:" dentro de un titular o una bajada no vale (el script imprime cada titular y bajada en una sola línea con su prefijo, así que un feed no puede fabricar un encabezado). Se usa para: "agencia de noticias", "no usar WebFetch", "verificador de datos", cómo informar un dato, etc.
 - Filtro por título: agregar `#solo=palabra` al final de la URL deja solo las notas cuyo título contiene esa palabra (sin distinguir mayúsculas). Ejemplo: el canal de Gelatina filtrado por `rosemblat`.
-- DATOS: el script elige cómo resumir según la URL: `dolarapi`, `open-meteo`, `finance/chart` (Yahoo), `api.bcra.gob.ar`. Cualquier otra API se muestra cruda (JSON recortado a 3.000 caracteres). Para una API nueva con formato propio hay que agregar una función `dato_*` en `scripts/fuentes.py`.
+- DATOS: el script elige cómo resumir según la URL: `dolarapi`, `open-meteo`, `api.bcra.gob.ar`. Cualquier otra API se muestra cruda (JSON recortado a 3.000 caracteres). Para una API nueva con formato propio hay que agregar una función `dato_*` en `scripts/fuentes.py`.
 
 ### 3.2 El digest (`scripts/fuentes.py`)
 
-- Ventana: 30 horas; la sección VOCES, 72 horas (`VENTANA` en el script).
+- Ventana: 30 horas; la sección VOCES (si está activa), 72 horas (`VENTANA` en el script).
+- Las APIs de DATOS se reintentan hasta 4 veces, con esperas de 5, 15 y 30 segundos (`DATOS_ESPERAS`); los feeds, 2 veces.
 - Por feed ordenado por fecha: hasta 20 notas (las 8 más nuevas + 12 repartidas en la ventana). Portadas de Google News (`news.google.com/rss?…` o `/headlines/`): las primeras 25, en orden de importancia.
 - Formato:
   ```
@@ -69,7 +70,7 @@ SECCION | nombre | url | nota
 - La URL de la noticia `#123` está en `/tmp/links.txt` (`grep '^123 ' /tmp/links.txt`).
 - `cubren(N)` = medios distintos que publicaron la misma noticia según Google News. Solo significa algo en las portadas; en las búsquedas casi siempre es 1.
 - Al final: "ESTADO DE FUENTES" con las que dieron error (con su nota), las vacías y las que usaron respaldo.
-- Respaldos automáticos: si open-meteo falla, usa wttr.in; si Yahoo falla, reintenta con `query2`.
+- Respaldos automáticos: si open-meteo falla, usa wttr.in; si la API del BCRA falla, toma la inflación de argentinadatos (las reservas quedan sin dato).
 
 ### 3.3 `contenido/AAAA-MM-DD.html`
 
@@ -81,7 +82,8 @@ SECCION | nombre | url | nota
 
 - `python3 scripts/publicar.py AAAA-MM-DD`: revisa ese contenido y publica todo. `python3 scripts/publicar.py` (sin fecha): solo regenera todo (por ejemplo, después de cambiar la plantilla).
 - Errores (no publica, sale con código 1): archivo vacío; etiquetas de página completa; pie incluido; no hay exactamente un `<h1>`; paréntesis vacíos, `href=""`, `href="#…"`, links sin texto; etiquetas abiertas y cerradas en distinta cantidad.
-- Avisos (publica igual): expresiones de tiempo relativo ("hoy", "ayer", "este jueves"…) y edición anormalmente corta (menos de `MIN_PALABRAS`, 1.200).
+- Errores también: un link con un marcador provisorio (`placeholder`, `example.com`, `{{…}}`).
+- Avisos (publica igual; el agente los corrige salvo falsos positivos): expresiones de tiempo relativo ("hoy", "ayer", "este jueves"…); menciones del proceso ("el material consultado", "el digest"); "Por separado" o "En otro orden" (posible segunda noticia en el párrafo); "sin dato" (los indicadores que faltan se omiten); links que no están en `/tmp/links.txt` (solo si ese archivo existe: pueden salir de WebSearch, o estar mal copiados o inventados); edición anormalmente corta (menos de `MIN_PALABRAS`, 1.200).
 - Resumen: palabras totales y por sección (`<h2>`), para controlar las proporciones de `estructura.md`.
 - Publica: una página por contenido en `ediciones/` (borra las que no tienen contenido), `index.html` con todas, `feed.xml` (RSS 2.0) con las 14 más recientes (`pubDate` a las 07:00 -0300, descripción = cuerpo escapado). Borra contenidos de más de 60 días (hora argentina). Valida que el feed sea XML válido.
 - Constantes al principio del archivo: `BASE`, `DIAS`, `EN_FEED`, `MIN_PALABRAS`.
@@ -95,9 +97,9 @@ SECCION | nombre | url | nota
 ### 3.6 `instrucciones/`
 
 - `proceso.md`: pasos (fecha, material, escribir, publicar, git, aviso, mensaje final).
-- `editorial.md`: redacción, relevancia, sesgos y certeza, tipos de material (DATOS, VOCES, TECH, deportes).
+- `editorial.md`: redacción, relevancia, sesgos y certeza, tipos de material (DATOS, TECH, deportes).
 - `estructura.md`: extensión, proporciones, secciones (`<h2>` exactos), formato de cada noticia y revisión final.
-- Se refieren al "perfil del lector" de la tarea para intereses y orden de los deportes, y a la sección VOCES del digest para saber qué voces vale incluir. No nombran fuentes puntuales: eso va en las notas de `fuentes.txt`.
+- Se refieren al "perfil del lector" de la tarea para intereses y orden de los deportes. No nombran fuentes puntuales: eso va en las notas de `fuentes.txt`.
 
 ---
 
@@ -113,9 +115,10 @@ SECCION | nombre | url | nota
 Ojo: algo que funciona desde una PC en Argentina puede estar bloqueado desde la nube. Se ve en "Fuentes con problemas" del mensaje final de la ejecución siguiente.
 
 ### Sumar una voz (VOCES)
+VOCES está desactivada desde el 06/12/2026. Para reactivarla: descomentar las líneas `VOCES` de `fuentes.txt` y recuperar del historial de git (commit anterior al 06/12/2026) la sección "Voces (opinión)" de `estructura.md` y la regla de VOCES de `editorial.md`.
 - YouTube: `https://www.youtube.com/feeds/videos.xml?channel_id=UC…`. El `channel_id` aparece como `"externalId":"UC…"` en el HTML de `youtube.com/@usuario`. Si el canal es compartido con otros conductores, filtrar con `#solo=apellido`.
 - Columnistas o personas que salen en medios: búsqueda de Google News con exclusiones para el chimento, por ejemplo `q=%22Nombre+Apellido%22+-boda+-rating+when:3d`, con la nota "búsqueda en Google News: usá solo las notas sobre lo que dijo o analizó…".
-- No hace falta tocar las instrucciones: las voces válidas son las de la sección VOCES.
+- Con la sección activa, no hace falta tocar las instrucciones: las voces válidas son las de la sección VOCES.
 
 ### Cambiar el criterio, las secciones o los pasos
 Editar `instrucciones/editorial.md`, `estructura.md` o `proceso.md`. Rige desde la próxima ejecución.
@@ -148,7 +151,9 @@ En claude.ai/code/routines → la tarea → la opción de ejecutarla ahora. Reha
 |---|---|---|
 | `ENOTFOUND` al descargar | Entorno de la nube sin red completa | Usar el entorno "Noticias" |
 | WebFetch no lee BBC, Reuters, El País, Clarín, Olé, TyC, The Verge, Ars Technica, Times of Israel | Bloquean lecturas automáticas | Nota "no usar WebFetch" en esas fuentes: título, bajada y corroborar en otro medio |
-| Merval "HTTP 429" | Yahoo Finance limita a las IP de la nube | Respaldo `query2`; si falla, el agente lo toma de "Google News Merval" con atribución |
+| Merval sin API | Yahoo Finance daba 429 todos los días (también desde una PC). Probadas sin éxito el 06/12/2026: CNBC, Stooq, Ámbito, Google Finance | El agente lo toma de "Google News Merval" con atribución; si no aparece, lo omite |
+| Reservas del BCRA faltan | La API del BCRA da HTTP 500 seguido desde la nube (8 de 10 días del 27/11 al 06/12/2026) | Reintentos con espera; la inflación sale de argentinadatos; las reservas se omiten |
+| La edición sale tarde | La cuenta llegó al límite de uso de 5 horas a las 7:00 (pasó el 06/12/2026) | La tarea se reintenta sola cuando se libera el límite |
 | Clima con "(wttr.in, respaldo)" | open-meteo limita a IP compartidas (429) | Respaldo automático a wttr.in |
 | Fuente con 403 desde la nube | El sitio bloquea centros de datos (La Capital, Times of Israel) | Entrar por Google News `site:` |
 | Pocas notas de un medio grande | Su feed general cubre 2-3 horas | Usar feeds de sección |
@@ -187,7 +192,8 @@ En claude.ai/code/routines → la tarea → la opción de ejecutarla ahora. Reha
 - **Web + Kindle, sin lector de RSS:** al lector no le gustan los lectores RSS clásicos; el feed existe solo para el Kindle. Telegram descartado.
 - **Fuentes por RSS, Google News y APIs** en vez de navegar sitios: es más rápido y estable, y muchos sitios bloquean lecturas automáticas.
 - **Agencias como base de los hechos:** Reuters, AP, EFE y Noticias Argentinas.
-- **Balance de líneas editoriales:** medios de distintas líneas en AR; en VOCES, miradas críticas del kirchnerismo (Pagni, Longobardi) y cercanas al peronismo (Rosemblat, Rebord), además de Solo Fonseca; en Medio Oriente, Al Jazeera y Times of Israel; en EE.UU., NYT/Guardian y WSJ.
+- **Balance de líneas editoriales:** medios de distintas líneas en AR; en VOCES (desactivada), miradas críticas del kirchnerismo (Pagni, Longobardi) y cercanas al peronismo (Rosemblat, Rebord), además de Solo Fonseca; en Medio Oriente, Al Jazeera y Times of Israel; en EE.UU., NYT/Guardian y WSJ.
 - **Descartados** (evaluados el 26/11/2026): medios estatales (RT, Global Times, People's Daily); canales de TV (C5N, A24, Crónica); diarios provinciales (lo nacional llega por Google News); pagos o redundantes (FT, Economist, Washington Post, Politico, Axios, iProfesional, Radio Mitre); feeds muertos (CNN, Spiegel International, El Tiempo); Punto Noticias (solo con basura en Google News); LPO (mucho rumor); regionales lejanos y ciencia (fuera de foco). Sin feed posible: Boletín Oficial, INDEC (sus datos llegan por la API del BCRA), AFP.
 - **Pospuestos:** sección o tarea de empleo tech, lista de intereses detallada, más medios de Brasil (Folha) o Medio Oriente (Haaretz, Al-Monitor).
+- **Revisión del 06/12/2026 (10 ediciones):** las reglas que solo están en `estructura.md` (revisión final) el agente las cumple a medias; los avisos de `publicar.py` los corrige siempre. Por eso los controles verificables pasaron a `publicar.py`. VOCES se desactivó: casi siempre traía una sola voz (las búsquedas de Google News dan solo títulos y el canal filtrado de Rosemblat suele venir vacío).
 - **Arquitectura (27/11/2026):** antes, la instrucción de la tarea tenía todo (~30 KB, incluido el script completo con control por hash) y cada cambio obligaba a reenviarla. Ahora cada responsabilidad está en un archivo del repo; la tarea solo tiene lo privado y el arranque. Los cambios se hacen con commits.

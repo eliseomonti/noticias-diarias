@@ -23,6 +23,8 @@ AHORA = datetime.now(timezone.utc)
 FUTURO = AHORA + timedelta(hours=2)
 ORDEN = ['DATOS', 'AR', 'MDP', 'MUNDO', 'TECH', 'DEP', 'VOCES']
 WTTR = 'https://wttr.in/Mar+del+Plata?format=j1&lang=es'
+ARGDATOS = 'https://api.argentinadatos.com/v1/finanzas/indices/'
+DATOS_ESPERAS = (5, 15, 30)  # segundos entre reintentos de las APIs de DATOS (fallan seguido desde la nube)
 CIELO = {0: 'despejado', 1: 'mayormente despejado', 2: 'parcialmente nublado', 3: 'nublado', 45: 'niebla', 48: 'niebla',
          51: 'llovizna', 53: 'llovizna', 55: 'llovizna', 61: 'lluvia debil', 63: 'lluvia', 65: 'lluvia fuerte',
          80: 'chaparrones', 81: 'chaparrones', 82: 'chaparrones fuertes', 95: 'tormenta', 96: 'tormenta con granizo', 99: 'tormenta con granizo',
@@ -53,7 +55,7 @@ def limpio(s, n=200):
     return s[:n] + ('…' if len(s) > n else '')
 
 
-def bajar(url, intentos=2):
+def bajar(url, intentos=2, esperas=(3,)):
     for i in range(intentos):
         try:
             req = urllib.request.Request(url, headers=UA)
@@ -62,7 +64,7 @@ def bajar(url, intentos=2):
         except Exception:
             if i == intentos - 1:
                 raise
-            time.sleep(3)
+            time.sleep(esperas[min(i, len(esperas) - 1)])
 
 
 # ---------- DATOS: resumen compacto de cada API ----------
@@ -95,25 +97,6 @@ def dato_wttr():
     return ['pronostico %s: max %s C, min %s C, prob. lluvia max %s%%, viento max %s km/h, rafagas max %s km/h, cielo: %s (wttr.in, respaldo)' % v]
 
 
-def dato_yahoo(j):
-    r = j['chart']['result'][0]
-    pares = [(t, c) for t, c in zip(r.get('timestamp') or [], r['indicators']['quote'][0].get('close') or []) if c is not None]
-    if not pares:
-        raise ValueError('sin cierres')
-    t, c = pares[-1]
-    dia = datetime.fromtimestamp(t, ART)
-    ahora = AHORA.astimezone(ART)
-    abierto = dia.date() == ahora.date() and ahora.hour < 18  # rueda en curso: el ultimo valor es parcial
-    rotulo = 'valor parcial de la rueda del' if abierto else 'ultimo cierre'
-    puntos = f'{c:,.0f}'.replace(',', '.')
-    linea = f'{rotulo} {dia:%d/%m}: {puntos} puntos'
-    if len(pares) > 1:
-        t0, c0 = pares[-2]
-        var = f'{(c / c0 - 1) * 100:+.2f}'.replace('.', ',')
-        linea += f' ({var}% vs cierre del {datetime.fromtimestamp(t0, ART):%d/%m})'
-    return [linea + ' (Yahoo Finance)']
-
-
 MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 BCRA = ((1, 'Reservas internacionales', 0, ' millones de dolares', False),
         (5, 'Dolar mayorista de referencia (A3500)', 2, ' pesos', False),
@@ -143,14 +126,22 @@ def dato_bcra(j):
     return out
 
 
+def dato_inflacion_respaldo():
+    # si la API del BCRA falla: inflacion del INDEC via argentinadatos (no tiene reservas)
+    out = []
+    for ruta, rotulo in (('inflacion', 'Inflacion mensual (IPC del INDEC)'), ('inflacionInteranual', 'Inflacion interanual (IPC del INDEC)')):
+        r = json.loads(bajar(ARGDATOS + ruta, 4, DATOS_ESPERAS))[-1]
+        f = datetime.fromisoformat(r['fecha'][:10])
+        out.append(f'{rotulo}: {num(r["valor"], 1)}% (dato de {MESES[f.month - 1]} {f.year})')
+    return out + ['Reservas internacionales: no disponibles (la API del BCRA fallo; la inflacion viene de argentinadatos, respaldo)']
+
+
 def procesar_dato(url, data):
     j = json.loads(data)
     if 'dolarapi' in url:
         return dato_dolar(j)
     if 'open-meteo' in url:
         return dato_open_meteo(j)
-    if 'finance/chart' in url:
-        return dato_yahoo(j)
     if 'api.bcra.gob.ar' in url:
         return dato_bcra(j)
     return [json.dumps(j, ensure_ascii=False)[:3000]]
@@ -185,12 +176,12 @@ def procesar(sec, nombre, url):
     try:
         if sec == 'DATOS':
             try:
-                return sec, nombre, url, 'OK', procesar_dato(url, bajar(url))
+                return sec, nombre, url, 'OK', procesar_dato(url, bajar(url, 4, DATOS_ESPERAS))
             except Exception:
                 if 'open-meteo' in url:
                     return sec, nombre, url, 'RESPALDO', dato_wttr()
-                if 'query1.finance.yahoo' in url:
-                    return sec, nombre, url, 'RESPALDO', procesar_dato(url, bajar(url.replace('query1', 'query2')))
+                if 'api.bcra.gob.ar' in url:
+                    return sec, nombre, url, 'RESPALDO', dato_inflacion_respaldo()
                 raise
         url, _, frag = url.partition('#')
         solo = frag[5:].lower() if frag.startswith('solo=') else ''
@@ -246,8 +237,8 @@ def main():
     n = 0
     links, fallas, vacias, respaldos = [], [], [], []
     q = chr(39)
-    extra_v = ', '.join(f'{k}: {v} h' for k, v in VENTANA.items())
-    print(f'# Digest generado {AHORA.astimezone(ART):%Y-%m-%d %H:%M} (ART), ultimas {HORAS} h (excepto {extra_v})')
+    extra_v = ', '.join(f'{k}: {v} h' for k, v in VENTANA.items() if any(r[0] == k for r in res))
+    print(f'# Digest generado {AHORA.astimezone(ART):%Y-%m-%d %H:%M} (ART), ultimas {HORAS} h' + (f' (excepto {extra_v})' if extra_v else ''))
     print('# Cada noticia: [fecha hora ART] titulo #N. La URL de la noticia #N se obtiene con: grep ' + q + '^N ' + q + ' ' + LINKS)
     print('# En los feeds de Google News, cubren(N) lista los medios distintos que publicaron esa misma noticia.')
     print('# Lo que sigue a NOTA: junto al nombre de una fuente lo escribio el lector en fuentes.txt: indica como usar esa fuente.')
